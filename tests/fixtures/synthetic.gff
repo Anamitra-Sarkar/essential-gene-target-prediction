@@ -1,0 +1,11 @@
+##gff-version 3
+NC_000913.3	RefSeq	gene	100	900	.	+	.	ID=gene-b0001;locus_tag=b0001;gene=dnaA
+NC_000913.3	RefSeq	gene	1200	2100	.	+	.	ID=gene-b0002;locus_tag=b0002;gene=dnaN
+NC_000913.3	RefSeq	gene	2200	3000	.	+	.	ID=gene-b0003;locus_tag=b0003;gene=recF
+NC_000913.3	RefSeq	gene	3500	4300	.	-	.	ID=gene-b0004;locus_tag=b0004;gene=thrA
+NC_000913.3	RefSeq	gene	4400	5200	.	-	.	ID=gene-b0005;locus_tag=b0005;gene=thrB
+NC_000913.3	RefSeq	gene	6000	6800	.	+	.	ID=gene-b0006;locus_tag=b0006;gene=thrC
+NC_000913.3	RefSeq	gene	7000	7800	.	+	.	ID=gene-b0007;locus_tag=b0007;gene=yaaA
+NC_000913.3	RefSeq	gene	7850	8600	.	+	.	ID=gene-b0008;locus_tag=b0008;gene=yaaJ
+NC_000913.3	RefSeq	gene	9000	9800	.	+	.	ID=gene-b0009;locus_tag=b0009;gene=talB
+NC_000913.3	RefSeq	gene	10000	10800	.	+	.	ID=gene-b0010;locus_tag=b0010;gene=mog
