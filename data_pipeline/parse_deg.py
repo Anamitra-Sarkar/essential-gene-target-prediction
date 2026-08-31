@@ -24,19 +24,39 @@ def _normalize_id(gid: str) -> str:
     return gid.lower()
 
 
+def _open_deg_maybe_gz(path: Path) -> str:
+    import gzip
+    fname = str(path)
+    if fname.endswith(".gz") or "".join(path.suffixes).endswith(".gz"):
+        with gzip.open(path, "rt", errors="ignore") as fh:
+            return fh.read()
+    return path.read_text(errors="ignore")
+
+
 def parse_deg(
     deg_path: str | Path,
     all_gene_ids: List[str] | None = None,
 ) -> Dict[str, int]:
     """Parse DEG file into {gene_id_normalized: 1} for essentials.
 
+    Handles real DEG quirks:
+      - Plain or .gz compressed
+      - Header variants: gene/locus/locus_tag/protein/gene name with varying capitalisation
+      - Columns delimited by tab, comma, or whitespace
+      - Single-column list or multi-column table with essential flag column
+      - Comment lines starting with '#'
+      - Blank lines and surrounding whitespace
+      - STRING-prefixed ids (511145.b0002)
+
     If all_gene_ids provided, returns dict covering all genes with 0/1 labels.
     Otherwise returns dict only for essentials (caller must map to full set).
     """
     path = Path(deg_path)
+    if not path.exists():
+        raise FileNotFoundError(f"DEG file not found: {path}")
     essentials: Set[str] = set()
 
-    text = path.read_text(errors="ignore")
+    text = _open_deg_maybe_gz(path)
     lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
 
     if not lines:

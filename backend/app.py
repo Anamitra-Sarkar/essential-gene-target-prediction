@@ -9,12 +9,15 @@ Endpoints:
 from __future__ import annotations
 
 import os
+import re
+from contextlib import asynccontextmanager
 from typing import List, Optional
 
 import torch
-from fastapi import FastAPI, HTTPException, Depends, Query
+from fastapi import FastAPI, HTTPException, Depends, Query, Path as PathParam, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from .release_gate import init_release_gate, get_model, get_artifact, get_status, is_model_loaded
 from .auth import verify_bearer_token
@@ -25,10 +28,17 @@ except ImportError:
     def feature_names(**kwargs):
         return ["degree_norm", "pagerank", "in_operon", "operon_neighbor_count", "operon_size", "phylo_conservation", "phylo_entropy", "phylo_count"]
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_release_gate()
+    yield
+
 app = FastAPI(
     title="Essential Gene GNN API",
     description="Predict bacterial gene essentiality using genome-context GNN over STRING network",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -40,29 +50,40 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def _startup():
-    init_release_gate()
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    # Don't override HTTPException — let FastAPI handle them normally
+    if isinstance(exc, HTTPException):
+        raise exc
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error", "type": type(exc).__name__},
+    )
 
 
 # --- Schemas ---
 
 class HealthResponse(BaseModel):
+    model_config = {"protected_namespaces": ()}
     status: str
-    model_loaded: bool
+    model_loaded: bool = Field(validation_alias="model_loaded")
     release_status: str
 
 
 class GenePrediction(BaseModel):
     gene_id: str
-    essentiality_score: float
-    predicted_label: int
-    confidence: float
+    essentiality_score: float = Field(ge=0, le=1)
+    predicted_label: int = Field(ge=0, le=1)
+    confidence: float = Field(ge=0, le=1)
     explanation: Optional[dict] = None
 
 
 class GeneListItem(BaseModel):
     gene_id: str
+
+
+# Validate gene_id path param: E. coli locus_tags like b0002, plus allowance for gene symbols
+GENE_ID_PATTERN = re.compile(r"^[A-Za-z0-9._\-]+$")
 
 
 # --- Endpoints ---
@@ -88,13 +109,22 @@ def ready():
 
 @app.get("/genes", response_model=List[GeneListItem])
 def list_genes(
-    q: Optional[str] = Query(default=None, description="Search substring"),
-    limit: int = Query(default=50, le=200),
+    q: Optional[str] = Query(default=None, description="Search substring", max_length=100),
+    limit: int = Query(default=50, ge=1, le=200, description="Max results (1-200)"),
     user=Depends(verify_bearer_token),
 ):
+    # Validate q if present: printable, no control chars
+    if q is not None:
+        q = q.strip()
+        if len(q) == 0:
+            q = None
+        elif len(q) > 100:
+            raise HTTPException(status_code=422, detail="Query parameter 'q' too long (max 100)")
+        elif any(ord(c) < 32 for c in q):
+            raise HTTPException(status_code=422, detail="Query contains invalid control characters")
+
     artifact = get_artifact()
     if artifact is None:
-        # Still allow listing but from empty or artifact
         gene_ids = []
     else:
         gene_ids = artifact.get("gene_ids") or []
@@ -109,9 +139,17 @@ def list_genes(
 
 @app.get("/genes/{gene_id}", response_model=GenePrediction)
 def predict_gene(
-    gene_id: str,
+    gene_id: str = PathParam(
+        ..., min_length=1, max_length=100, description="Gene locus_tag or symbol, e.g. b0002"
+    ),
     user=Depends(verify_bearer_token),
 ):
+    # Explicit validation with clean 422 instead of 500
+    if not GENE_ID_PATTERN.match(gene_id):
+        raise HTTPException(status_code=422, detail=f"Invalid gene_id format: {gene_id!r}. Allowed: alphanumeric, ., _, -")
+    if len(gene_id) > 100:
+        raise HTTPException(status_code=422, detail="gene_id too long (max 100)")
+
     model = get_model()
     artifact = get_artifact()
     if model is None or artifact is None:
@@ -125,8 +163,6 @@ def predict_gene(
         )
 
     gene_ids: List[str] = artifact.get("gene_ids") or []
-    # Need to find gene index
-    # case-insensitive search
     idx = None
     for i, gid in enumerate(gene_ids):
         if gid.lower() == gene_id.lower():
@@ -135,52 +171,68 @@ def predict_gene(
     if idx is None:
         raise HTTPException(status_code=404, detail=f"Gene {gene_id} not found")
 
-    # Reconstruct features: we need data artifact — try to load from artifact or need dataset
-    # For this API, we store feature matrix in artifact if available, else require dataset artifact
-    # Simplification: if artifact has 'x' or we need to load via data pipeline
-    # Here we attempt to get x from a cached dataset file or from artifact
     x = artifact.get("x")
     edge_index = artifact.get("edge_index")
 
-    # If not in artifact, try to load from MODEL_ARTIFACT_PATH's sibling dataset or env
     if x is None:
-        # Try to load dataset from DATA_PATH env
         data_path = os.getenv("MODEL_DATA_PATH")
         if data_path and os.path.exists(data_path):
-            data = torch.load(data_path, map_location="cpu", weights_only=False)
-            x = data.x
-            edge_index = data.edge_index
+            try:
+                data = torch.load(data_path, map_location="cpu", weights_only=False)
+                x = data.x
+                edge_index = data.edge_index
+            except Exception as e:
+                raise HTTPException(status_code=503, detail=f"Failed to load feature data from MODEL_DATA_PATH: {e}")
         else:
-            # Fallback: cannot predict without features
             raise HTTPException(status_code=503, detail="Model loaded but feature data unavailable (set MODEL_DATA_PATH)")
 
-    if isinstance(x, torch.Tensor) is False:
-        x = torch.tensor(x, dtype=torch.float)
-    if isinstance(edge_index, torch.Tensor) is False and edge_index is not None:
-        edge_index = torch.tensor(edge_index, dtype=torch.long)
+    try:
+        if not isinstance(x, torch.Tensor):
+            x = torch.tensor(x, dtype=torch.float)
+        if edge_index is not None and not isinstance(edge_index, torch.Tensor):
+            edge_index = torch.tensor(edge_index, dtype=torch.long)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Feature conversion failed: {e}")
 
     if edge_index is None:
-        # No graph: make empty
         edge_index = torch.empty((2, 0), dtype=torch.long)
 
-    model.eval()
-    with torch.no_grad():
-        logits = model(x, edge_index)
-        probs = torch.sigmoid(logits)
-
-    score = float(probs[idx].item())
-    pred_label = 1 if score >= 0.5 else 0
-    # confidence as distance from 0.5
-    confidence = float(abs(score - 0.5) * 2)  # 0..1
-
-    # Explanation: feature contributions via gradient*input
+    # Validate tensor shapes to avoid 500
     try:
-        importance = model.explain_features(x, edge_index, idx)  # (F,)
+        if x.dim() != 2:
+            raise HTTPException(status_code=500, detail=f"Invalid feature matrix shape: {tuple(x.shape)}")
+        if edge_index.dim() != 2 or edge_index.shape[0] != 2:
+            raise HTTPException(status_code=500, detail=f"Invalid edge_index shape: {tuple(edge_index.shape)}")
+        if idx >= x.shape[0]:
+            raise HTTPException(status_code=500, detail="Gene index out of bounds for feature matrix")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+    model.eval()
+    try:
+        with torch.no_grad():
+            logits = model(x, edge_index)
+            probs = torch.sigmoid(logits)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Model inference failed: {e}")
+
+    try:
+        score = float(probs[idx].item())
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to extract prediction: {e}")
+
+    # Clamp score to [0,1]
+    score = max(0.0, min(1.0, score))
+    pred_label = 1 if score >= 0.5 else 0
+    confidence = float(abs(score - 0.5) * 2)
+
+    try:
+        importance = model.explain_features(x, edge_index, idx)
         fnames = feature_names()
-        # Align length
         if len(importance) != len(fnames):
             fnames = [f"feature_{i}" for i in range(len(importance))]
-        # Top features by absolute importance
         vals = importance.detach().cpu().tolist() if isinstance(importance, torch.Tensor) else list(importance)
         paired = sorted(zip(fnames, vals), key=lambda kv: abs(kv[1]), reverse=True)
         explanation = {
@@ -188,7 +240,7 @@ def predict_gene(
             "all_features": {k: float(v) for k, v in zip(fnames, vals)},
         }
     except Exception as e:
-        explanation = {"error": str(e)}
+        explanation = {"error": str(e), "note": "explanation unavailable"}
 
     return GenePrediction(
         gene_id=gene_ids[idx],

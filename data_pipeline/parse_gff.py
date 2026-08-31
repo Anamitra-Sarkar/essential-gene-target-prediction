@@ -18,15 +18,34 @@ from typing import Dict, List, Tuple
 
 
 def parse_gff_attributes(attr_str: str) -> Dict[str, str]:
-    """Parse GFF3 attribute column into dict."""
+    """Parse GFF3 attribute column into dict.
+
+    Handles trailing semicolons, URL-encoded values, and empty parts.
+    """
     out: Dict[str, str] = {}
-    for part in attr_str.strip().split(";"):
+    # Strip trailing semicolon(s) and whitespace
+    attr_str = attr_str.strip().rstrip(";")
+    for part in attr_str.split(";"):
         part = part.strip()
         if not part or "=" not in part:
             continue
         k, v = part.split("=", 1)
+        # URL-decode if needed (e.g. %2C)
+        try:
+            import urllib.parse as _up
+            v = _up.unquote(v.strip())
+        except Exception:
+            v = v.strip()
         out[k.strip()] = v.strip()
     return out
+
+
+def _open_gff_maybe_gz(path: Path):
+    import gzip
+    fname = str(path)
+    if fname.endswith(".gz") or "".join(path.suffixes).endswith(".gz"):
+        return gzip.open(path, "rt", errors="ignore")
+    return open(path, "r", errors="ignore")
 
 
 def parse_gff(
@@ -34,21 +53,37 @@ def parse_gff(
 ) -> List[Dict]:
     """Parse GFF3, return list of gene records.
 
+    Handles real RefSeq quirks:
+      - Plain or .gz compressed
+      - Comment lines starting with '#'
+      - Blank lines
+      - Missing optional columns (rows with <9 cols skipped)
+      - Attribute values with URL-encoded characters and trailing semicolons
+      - locus_tag fallback chain: locus_tag -> Name -> ID (with gene- prefix stripping)
+
     Each record: {seqid, start, end, strand, locus_tag, gene, product, type}
     Only rows with type == 'gene' (or 'CDS' if no gene rows) are kept.
     """
     path = Path(gff_path)
+    if not path.exists():
+        raise FileNotFoundError(f"GFF file not found: {path}")
     records: List[Dict] = []
     cds_fallback: List[Dict] = []
 
-    with open(path, "r", errors="ignore") as fh:
+    with _open_gff_maybe_gz(path) as fh:
         for line in fh:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
             parts = line.split("\t")
             if len(parts) < 9:
-                continue
+                # Try splitting on whitespace if not tab-delimited (defensive)
+                if len(line.split()) >= 9:
+                    parts = re.split(r"\t|\s+", line.strip(), maxsplit=8)
+                    if len(parts) < 9:
+                        continue
+                else:
+                    continue
             seqid, source, ftype, start_s, end_s, score, strand, phase, attrs_s = parts[:9]
             try:
                 start = int(start_s)

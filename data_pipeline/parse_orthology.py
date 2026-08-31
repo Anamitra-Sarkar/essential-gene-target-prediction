@@ -20,16 +20,35 @@ from typing import Dict, List, Tuple
 import re
 
 
+def _open_orth_maybe_gz(path: Path) -> str:
+    import gzip
+    fname = str(path)
+    if fname.endswith(".gz") or "".join(path.suffixes).endswith(".gz"):
+        with gzip.open(path, "rt", errors="ignore") as fh:
+            return fh.read()
+    return path.read_text(errors="ignore")
+
+
 def parse_orthology_table(
     orthology_path: str | Path,
 ) -> Tuple[List[str], List[str], List[List[int]]]:
     """Parse orthology TSV into (gene_ids, genome_ids, profile_matrix).
 
+    Handles real OrthoDB/eggNOG quirks:
+      - Plain or .gz compressed
+      - Comment lines starting with '#'
+      - Header variants and multiple format flavours (wide matrix, binary long, pair list)
+      - Tab, comma, or whitespace delimiters
+      - Missing optional columns and blank lines
+      - STRING-prefixed gene ids
+
     profile_matrix is list of lists, shape (n_genes x n_genomes), values 0/1.
     Gene_ids and genome_ids are sorted.
     """
     path = Path(orthology_path)
-    text = path.read_text(errors="ignore")
+    if not path.exists():
+        raise FileNotFoundError(f"Orthology file not found: {path}")
+    text = _open_orth_maybe_gz(path)
     lines = [l.rstrip("\n") for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
     if not lines:
         return [], [], []
@@ -39,9 +58,13 @@ def parse_orthology_table(
     header_parts = re.split(r"\t|,", header)
     header_parts = [p.strip() for p in header_parts]
 
-    # Heuristic: wide matrix if header has >3 columns and first col looks like gene id header
-    is_wide = len(header_parts) > 3 and any(
-        h.lower() in ("gene", "gene_id", "locus_tag", "protein", "id") for h in header_parts
+    # Heuristic: wide matrix if header has >=3 columns and first col looks like gene id header
+    # Must NOT be a long-form header with 'present' column
+    is_long_header_with_present = "present" in header.lower()
+    is_wide = (
+        len(header_parts) >= 3
+        and not is_long_header_with_present
+        and any(h.lower() in ("gene", "gene_id", "locus_tag", "protein", "id") for h in header_parts)
     )
 
     if is_wide:
@@ -76,9 +99,12 @@ def parse_orthology_table(
     genome_set: set[str] = set()
     entries: List[Tuple[str, str, int]] = []  # gene, genome, present
 
-    # Determine if first line is header for long form
-    first_lower = header.lower()
-    has_long_header = any(k in first_lower for k in ["gene", "ortholog", "genome", "species", "present", "group"])
+    # Determine if first line is header for long form (token-exact, not substring inside gene/genome IDs)
+    header_tokens_lower = [t.lower() for t in re.split(r"\t|,|\s+", header.strip()) if t.strip()]
+    has_long_header = any(
+        tok in ("gene", "gene_id", "locus_tag", "protein", "id", "ortholog", "ortholog_group", "ortholog_group_id", "genome", "genome_id", "species", "present", "group")
+        for tok in header_tokens_lower
+    )
     # Check: if header looks like header and second line has different pattern, skip header
     data_start = 1 if has_long_header and len(header_parts) <= 3 else 0
     # But if has_long_header is true but it's wide, we already returned; so this is long
