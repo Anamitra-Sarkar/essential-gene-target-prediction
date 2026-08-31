@@ -15,7 +15,7 @@ export interface GenePrediction {
   }
 }
 
-const BASE = import.meta.env.VITE_API_BASE || ''
+const BASE = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const r = await fetch(`${BASE}/health`)
