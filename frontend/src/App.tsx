@@ -105,6 +105,17 @@ export default function App() {
         </div>
       )}
 
+      {/* Hero banner */}
+      <div style={{ maxWidth: 980, margin: '0 auto', padding: '20px 16px 0' }}>
+        <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0', background: 'white', lineHeight: 0 }}>
+          <img
+            src="/hero.png"
+            alt="Scientific illustration of an Escherichia coli bacterium with an overlaid gene interaction network graph, symbolizing genome-context graph neural network analysis for essential gene prediction"
+            style={{ width: '100%', height: 'auto', maxHeight: 340, objectFit: 'cover', display: 'block' }}
+          />
+        </div>
+      </div>
+
       <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '24px 16px', display: 'grid', gap: 20 }}>
         {/* Search */}
         <section style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 20 }} aria-labelledby="gene-search-heading">
