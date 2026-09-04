@@ -1,0 +1,36 @@
+{
+  "val": {
+    "majority_baseline": {
+      "auroc": 0.5,
+      "auprc": 0.12,
+      "accuracy": 0.88
+    },
+    "degree_baseline": {
+      "auroc": 0.635798085016835,
+      "auprc": 0.25868302693261624,
+      "accuracy": 0.88
+    },
+    "gnn": {
+      "auroc": 0.6331544612794613,
+      "auprc": 0.2712492768862241,
+      "accuracy": 0.12
+    }
+  },
+  "test": {
+    "majority_baseline": {
+      "auroc": 0.5,
+      "auprc": 0.1212624584717608,
+      "accuracy": 0.8787375415282392
+    },
+    "degree_baseline": {
+      "auroc": 0.616917419789212,
+      "auprc": 0.2660715891489137,
+      "accuracy": 0.8787375415282392
+    },
+    "gnn": {
+      "auroc": 0.6287515860890281,
+      "auprc": 0.26994682829548183,
+      "accuracy": 0.1212624584717608
+    }
+  }
+}
