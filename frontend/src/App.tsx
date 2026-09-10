@@ -76,9 +76,15 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a', fontFamily: "'Inter', system-ui, -apple-system, sans-serif", lineHeight: 1.5 }}>
+      <style>{`
+        @media (max-width: 800px) {
+          .eg-hero { grid-template-columns: 1fr !important; }
+          .eg-features { grid-template-columns: 1fr !important; }
+        }
+      `}</style>
       <a href="#main-content" style={{ position: 'absolute', left: -9999, top: 'auto', width: 1, height: 1, overflow: 'hidden' }}>Skip to main content</a>
 
-      <nav style={{ maxWidth: 980, margin: '0 auto', padding: '24px 20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <nav style={{ maxWidth: 980, margin: '0 auto', padding: '24px 20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 34, borderRadius: 9, background: 'linear-gradient(135deg, #06b6d4, #65a30d)', color: 'white', fontWeight: 700, fontSize: 13 }}>EG</span>
           <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 18 }}>Essential Gene Atlas</span>
@@ -92,7 +98,7 @@ export default function App() {
         </div>
       </nav>
 
-      <section style={{ maxWidth: 980, margin: '0 auto', padding: '32px 20px 40px', display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 40, alignItems: 'center' }}>
+      <section className="eg-hero" style={{ maxWidth: 980, margin: '0 auto', padding: '32px 20px 40px', display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 40, alignItems: 'center' }}>
         <div>
           <div style={{ textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, fontWeight: 700, color: '#0e7490', marginBottom: 14 }}>Essential gene discovery</div>
           <h1 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 32, lineHeight: 1.15, margin: '0 0 18px' }}>
@@ -112,7 +118,7 @@ export default function App() {
         </figure>
       </section>
 
-      <section style={{ maxWidth: 980, margin: '0 auto 40px', padding: '0 20px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
+      <section className="eg-features" style={{ maxWidth: 980, margin: '0 auto 40px', padding: '0 20px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
         <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 22 }}>
           <span style={{ display: 'block', fontFamily: "'Fraunces', serif", fontSize: 13, color: '#0e7490', marginBottom: 8 }}>01</span>
           <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 16, margin: '0 0 8px' }}>Network-aware predictions</h3>
