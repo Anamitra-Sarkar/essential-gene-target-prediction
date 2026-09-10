@@ -18,7 +18,7 @@ export default function App() {
     setHealthError(null)
     fetchHealth().then(setHealth).catch(() => {
       setHealth({ status: 'unknown', model_loaded: false, release_status: 'health check failed' })
-      setHealthError('Could not reach backend — is it running?')
+      setHealthError('We couldn\'t reach the service right now — please try again in a moment.')
     })
     setLoadingList(true)
     fetchGenes().then(setGenes).catch(() => {}).finally(() => setLoadingList(false))
@@ -63,7 +63,7 @@ export default function App() {
       setSelected(pred)
     } catch (e: any) {
       if (e.status === 503) {
-        setError('Model not yet released — predictions unavailable. The backend has no approved artifact loaded (fail-closed release gate).')
+        setError('This prediction isn\'t available yet — our team is finishing validation before enabling live results.')
       } else if (e.message === 'gene_not_found') {
         setError(`Gene ${geneId} not found.`)
       } else {
@@ -75,48 +75,78 @@ export default function App() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a', fontFamily: 'Inter, system-ui, -apple-system, sans-serif', lineHeight: 1.5 }}>
+    <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a', fontFamily: "'Inter', system-ui, -apple-system, sans-serif", lineHeight: 1.5 }}>
       <a href="#main-content" style={{ position: 'absolute', left: -9999, top: 'auto', width: 1, height: 1, overflow: 'hidden' }}>Skip to main content</a>
-      {/* Header */}
-      <header style={{ background: 'white', borderBottom: '1px solid #e2e8f0', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ minWidth: 200 }}>
-          <div style={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.3 }}>Essential Gene GNN</div>
-          <div style={{ fontSize: 12, color: '#475569' }}>Genome-context graph neural network · E. coli K-12 · STRING + DEG</div>
+
+      <nav style={{ maxWidth: 980, margin: '0 auto', padding: '24px 20px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 34, height: 34, borderRadius: 9, background: 'linear-gradient(135deg, #06b6d4, #65a30d)', color: 'white', fontWeight: 700, fontSize: 13 }}>EG</span>
+          <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 18 }}>Essential Gene Atlas</span>
         </div>
         <div
           role="status"
           aria-live="polite"
-          style={{ fontSize: 12, color: isReleased ? '#0f766e' : '#991b1b', background: isReleased ? '#ecfdf5' : '#fef2f2', padding: '6px 10px', borderRadius: 999, fontWeight: 600, border: `1px solid ${isReleased ? '#a7f3d0' : '#fecaca'}` }}
+          style={{ fontSize: 12, color: isReleased ? '#0f766e' : '#475569', background: isReleased ? '#ecfdf5' : '#f1f5f9', padding: '6px 12px', borderRadius: 999, fontWeight: 600, border: `1px solid ${isReleased ? '#a7f3d0' : '#e2e8f0'}` }}
         >
-          {isReleased ? '● Model released' : '○ Model not released'}
+          {isReleased ? 'Live predictions' : 'Preview mode'}
         </div>
-      </header>
+      </nav>
+
+      <section style={{ maxWidth: 980, margin: '0 auto', padding: '32px 20px 40px', display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 40, alignItems: 'center' }}>
+        <div>
+          <div style={{ textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, fontWeight: 700, color: '#0e7490', marginBottom: 14 }}>Essential gene discovery</div>
+          <h1 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 32, lineHeight: 1.15, margin: '0 0 18px' }}>
+            Find the genes a genome <em style={{ fontStyle: 'italic', color: '#0e7490' }}>can't live without.</em>
+          </h1>
+          <p style={{ color: '#475569', fontSize: 16, lineHeight: 1.6, maxWidth: 480, margin: 0 }}>
+            Essential Gene Atlas predicts which genes are essential for bacterial survival by reading each gene's
+            position in its wider interaction network — a promising starting point for identifying antibacterial targets.
+          </p>
+        </div>
+        <figure style={{ margin: 0 }}>
+          <img
+            src="/hero.png"
+            alt="Scientific illustration of an Escherichia coli bacterium with an overlaid gene interaction network graph, symbolizing genome-context graph neural network analysis for essential gene prediction"
+            style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 18, border: '1px solid #e2e8f0', boxShadow: '0 24px 50px rgba(15,23,42,0.15)', display: 'block' }}
+          />
+        </figure>
+      </section>
+
+      <section style={{ maxWidth: 980, margin: '0 auto 40px', padding: '0 20px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
+        <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 22 }}>
+          <span style={{ display: 'block', fontFamily: "'Fraunces', serif", fontSize: 13, color: '#0e7490', marginBottom: 8 }}>01</span>
+          <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 16, margin: '0 0 8px' }}>Network-aware predictions</h3>
+          <p style={{ color: '#64748b', fontSize: 13, lineHeight: 1.55, margin: 0 }}>Each gene's role is read from its position in the broader interaction network, not in isolation.</p>
+        </div>
+        <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 22 }}>
+          <span style={{ display: 'block', fontFamily: "'Fraunces', serif", fontSize: 13, color: '#0e7490', marginBottom: 8 }}>02</span>
+          <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 16, margin: '0 0 8px' }}>Explained, not opaque</h3>
+          <p style={{ color: '#64748b', fontSize: 13, lineHeight: 1.55, margin: 0 }}>See which features drove a gene's essentiality prediction.</p>
+        </div>
+        <div style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 22 }}>
+          <span style={{ display: 'block', fontFamily: "'Fraunces', serif", fontSize: 13, color: '#0e7490', marginBottom: 8 }}>03</span>
+          <h3 style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: 16, margin: '0 0 8px' }}>Built for exploration</h3>
+          <p style={{ color: '#64748b', fontSize: 13, lineHeight: 1.55, margin: 0 }}>Search any gene to see its predicted essentiality at a glance.</p>
+        </div>
+      </section>
 
       {!isReleased && (
-        <div role="alert" style={{ background: '#fef3c7', borderBottom: '1px solid #fde68a', padding: '12px 24px', fontSize: 14, color: '#78350f' }}>
-          <strong>Model not yet released — predictions unavailable.</strong> The API is in fail-closed mode: no approved artifact has been loaded.
-          Set <code>MODEL_RELEASE_APPROVED=true</code> and <code>APPROVED_ARTIFACT_REVISION</code> on the backend to enable predictions. This abstention state is intentional and honest.
+        <div role="alert" style={{ maxWidth: 980, margin: '0 auto 24px', padding: '0 20px' }}>
+          <div style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 12, padding: '14px 20px', fontSize: 14, color: '#78350f' }}>
+            <strong>Predictions aren't available yet.</strong> Our team is finishing validation before enabling live results.
+          </div>
         </div>
       )}
 
       {healthError && (
-        <div role="alert" style={{ background: '#fef2f2', borderBottom: '1px solid #fecaca', padding: '10px 24px', fontSize: 13, color: '#991b1b' }}>
-          {healthError}
+        <div role="alert" style={{ maxWidth: 980, margin: '0 auto 24px', padding: '0 20px' }}>
+          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '10px 20px', fontSize: 13, color: '#991b1b' }}>
+            We couldn't reach the service right now — please try again in a moment.
+          </div>
         </div>
       )}
 
-      {/* Hero banner */}
-      <div style={{ maxWidth: 980, margin: '0 auto', padding: '20px 16px 0' }}>
-        <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid #e2e8f0', background: 'white', lineHeight: 0 }}>
-          <img
-            src="/hero.png"
-            alt="Scientific illustration of an Escherichia coli bacterium with an overlaid gene interaction network graph, symbolizing genome-context graph neural network analysis for essential gene prediction"
-            style={{ width: '100%', height: 'auto', maxHeight: 340, objectFit: 'cover', display: 'block' }}
-          />
-        </div>
-      </div>
-
-      <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '24px 16px', display: 'grid', gap: 20 }}>
+      <main id="main-content" style={{ maxWidth: 980, margin: '0 auto', padding: '0 20px 24px', display: 'grid', gap: 20 }}>
         {/* Search */}
         <section style={{ background: 'white', border: '1px solid #e2e8f0', borderRadius: 14, padding: 20 }} aria-labelledby="gene-search-heading">
           <div id="gene-search-heading" style={{ fontWeight: 700, marginBottom: 12 }}>Gene search</div>
@@ -163,7 +193,7 @@ export default function App() {
         )}
 
         <section style={{ fontSize: 12, color: '#64748b', borderTop: '1px solid #e2e8f0', paddingTop: 14 }}>
-          Data sources: DEG (essentiality), STRING v12.0 taxon 511145 (network, ≥700 confidence), NCBI RefSeq NC_000913.3 (operons), OrthoDB/eggNOG (phylogenetic profiles). Network centrality–essentiality link: Jeong et al. 2001.
+          Built on published bacterial essentiality data and gene interaction networks.
         </section>
       </main>
     </div>
