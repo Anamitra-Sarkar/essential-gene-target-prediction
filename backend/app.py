@@ -230,7 +230,17 @@ def predict_gene(
 
     try:
         importance = model.explain_features(x, edge_index, idx)
-        fnames = feature_names()
+        # The deployed artifact's feature vector may have been trained without the
+        # phylogenetic-conservation features (in_dim=5 vs the full 8-dim set), so
+        # ask feature_names() for a name list matching this artifact's actual width
+        # instead of always assuming the full set -- otherwise the name/value counts
+        # mismatch and the code silently falls back to showing "feature_0", "feature_1"
+        # (internal placeholder names) to users instead of real feature names.
+        cfg = artifact.get("config", {}) if isinstance(artifact, dict) else {}
+        in_dim = cfg.get("in_dim", len(importance))
+        fnames = feature_names(include_phylo=(in_dim > 5))
+        if len(importance) != len(fnames):
+            fnames = feature_names(include_operon=False, include_phylo=False)
         if len(importance) != len(fnames):
             fnames = [f"feature_{i}" for i in range(len(importance))]
         vals = importance.detach().cpu().tolist() if isinstance(importance, torch.Tensor) else list(importance)
