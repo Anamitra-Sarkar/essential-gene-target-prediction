@@ -31,13 +31,14 @@ COPY data_pipeline/ ./data_pipeline/
 
 # Ensure artifacts dir exists (empty until release gate approved)
 RUN mkdir -p artifacts && chown -R appuser:appuser /app
+RUN chmod +x backend/entrypoint.sh
 
 # Fail-closed defaults: release gate stays OFF unless explicitly enabled at run time
 # Do NOT set MODEL_RELEASE_APPROVED=true here — container must boot in abstention mode by default.
 ENV MODEL_RELEASE_APPROVED=false
 ENV APPROVED_ARTIFACT_REVISION=""
 ENV MODEL_ARTIFACT_PATH=artifacts/model.pt
-ENV MODEL_DATA_PATH=""
+ENV MODEL_DATA_PATH="artifacts/pyg_dataset.pt"
 ENV PYTHONUNBUFFERED=1
 
 USER appuser
@@ -47,4 +48,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4); sys.exit(0 if r.status==200 else 1)" || exit 1
 
-CMD ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["./backend/entrypoint.sh"]

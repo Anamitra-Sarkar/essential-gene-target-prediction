@@ -1,5 +1,6 @@
 torch>=2.0
 torch-geometric>=2.4
+huggingface_hub>=0.25
 fastapi>=0.100
 uvicorn>=0.20
 pydantic>=2.0
